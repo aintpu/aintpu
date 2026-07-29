@@ -22,8 +22,8 @@ model_list:
   # 才跑一次、用量極小，省它沒有意義；判斷難度的高頻 judge 才是省錢重點
   - model_name: memory-model
     litellm_params:
-      model: gemini/gemini-2.5-flash
-      api_key: os.environ/GEMINI_API_KEY
+      model: openrouter/google/gemini-2.5-flash
+      api_key: os.environ/OPENROUTER_API_KEY
 
   - model_name: cloud-small-claude
     litellm_params:
@@ -32,8 +32,8 @@ model_list:
 
   - model_name: cloud-small-gemini
     litellm_params:
-      model: gemini/gemini-3.1-flash-lite
-      api_key: os.environ/GEMINI_API_KEY
+      model: openrouter/google/gemini-3.1-flash-lite
+      api_key: os.environ/OPENROUTER_API_KEY
 
   - model_name: cloud-medium-claude
     litellm_params:
@@ -42,8 +42,8 @@ model_list:
 
   - model_name: cloud-medium-gemini
     litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_API_KEY
+      model: openrouter/google/gemini-3.5-flash
+      api_key: os.environ/OPENROUTER_API_KEY
 
   - model_name: cloud-large-claude
     litellm_params:
@@ -52,8 +52,8 @@ model_list:
 
   - model_name: cloud-large-gemini
     litellm_params:
-      model: gemini/gemini-2.5-pro
-      api_key: os.environ/GEMINI_API_KEY
+      model: openrouter/google/gemini-2.5-pro
+      api_key: os.environ/OPENROUTER_API_KEY
 
 general_settings:
   # 金鑰一律由環境變數帶入，不要寫死在設定檔（本機開發可 export LITELLM_MASTER_KEY=sk-1234）
