@@ -43,7 +43,7 @@ async def decode_token(authorization: Optional[str]) -> dict:
         if domain not in ALLOWED_DOMAINS and not await _is_pre_existing_account(decoded.get("uid", "")):
             raise HTTPException(
                 status_code=403,
-                detail="僅限 NTPU 師生帳號（@gm.ntpu.edu.tw / @ms.ntpu.edu.tw）註冊登入",
+                detail="僅限 NTPU 師生帳號（@gm.ntpu.edu.tw / @ms.ntpu.edu.tw / @mail.ntpu.edu.tw）註冊登入",
             )
 
     return decoded

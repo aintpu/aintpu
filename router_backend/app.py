@@ -21,7 +21,7 @@ import time
 import uuid
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 
@@ -33,6 +33,7 @@ from config import (
     AUTO_EXCLUDED_MODELS,
     CHAT_RATE_LIMIT_PER_MINUTE,
     CORS_ORIGINS,
+    GUEST_CHAT_RATE_LIMIT_PER_MINUTE,
     MEMORY_COMPRESS_INTERVAL_HOURS,
     MODEL_CANDIDATES,
     MODEL_NOTES,
@@ -59,6 +60,7 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*
 app.add_middleware(SecurityHeadersMiddleware)
 
 _chat_limiter   = RateLimiter(CHAT_RATE_LIMIT_PER_MINUTE)
+_guest_chat_limiter = RateLimiter(GUEST_CHAT_RATE_LIMIT_PER_MINUTE)
 _upload_limiter = RateLimiter(UPLOAD_RATE_LIMIT_PER_MINUTE)
 
 
@@ -104,9 +106,31 @@ async def list_models():
 # Chat（SSE 串流；流程編排在 chat.py）
 # ------------------------------------------------------------------
 @app.post("/chat/stream")
-async def chat_stream(req: ChatRequest, authorization: Optional[str] = Header(None)):
-    decoded = await decode_token(authorization)
-    _chat_limiter.check(decoded.get("uid", "anonymous"))
+async def chat_stream(
+    req: ChatRequest,
+    request: Request,
+    authorization: Optional[str] = Header(None),
+    x_guest_id: Optional[str] = Header(None),
+):
+    if authorization:
+        decoded = await decode_token(authorization)
+        _chat_limiter.check(decoded.get("uid", "anonymous"))
+    elif x_guest_id and re.fullmatch(r"[a-f0-9]{32}", x_guest_id):
+        # 訪客只在聊天端點放行，不建立 Firebase 帳號，也不寫入 Firestore。
+        # 將 Cloud Run 看到的來源位址與瀏覽器訪客 ID 一起作為限流 key。
+        if (
+            req.file_gcs_path
+            or req.file_mime_type
+            or req.file_name
+            or req.search_enabled
+            or req.ntpu_search_enabled
+        ):
+            raise HTTPException(status_code=403, detail="訪客模式僅提供基本聊天")
+        client_host = request.client.host if request.client else "unknown"
+        _guest_chat_limiter.check(f"guest:{client_host}:{x_guest_id}")
+        decoded = {"uid": "anonymous", "email": "", "admin": False, "guest": True}
+    else:
+        decoded = await decode_token(authorization)
     return StreamingResponse(
         stream_chat(req, decoded),
         media_type="text/event-stream",

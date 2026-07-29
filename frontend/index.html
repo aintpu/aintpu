@@ -853,7 +853,10 @@
     <div id="auth-login-step">
       <input type="email" class="auth-input" id="login-email-input" placeholder="you@gm.ntpu.edu.tw" autocomplete="email" />
       <button class="auth-btn primary" id="loginBtn">寄送登入連結</button>
-      <p class="google-btn-sub" id="auth-domain-hint">新帳號僅限 @gm.ntpu.edu.tw / @ms.ntpu.edu.tw；既有帳號可繼續登入</p>
+      <p class="google-btn-sub" id="auth-domain-hint">新帳號僅限 @gm.ntpu.edu.tw / @ms.ntpu.edu.tw / @mail.ntpu.edu.tw；既有帳號可繼續登入</p>
+      <div class="auth-divider" id="guest-divider">或</div>
+      <button class="auth-btn secondary" id="guestBtn">以訪客身分試用</button>
+      <p class="google-btn-sub" id="guest-hint">訪客對話不會儲存，部分功能無法使用</p>
     </div>
 
     <div class="auth-err" id="auth-err"></div>
@@ -1182,6 +1185,7 @@
   // 新帳號的網域限制由後端 /me 判定。前端不能安全地判斷某 Email 是否已存在，
   // 因此不在寄信前擋網域，才能讓 Firebase 中既有的非學校帳號繼續登入。
   const EMAIL_FOR_SIGN_IN_KEY = "ntpu_ai_email_for_sign_in";
+  const GUEST_ID_KEY = "ntpu_ai_guest_id";
 
   function translateAuthErr(e) {
     return (t("authErr") && t("authErr")[e.code]) || e.message;
@@ -1234,10 +1238,6 @@
   // 等整份腳本（包含 i18n 字典）載入完成後再處理信箱中的回跳連結。
   setTimeout(completeEmailLinkSignIn, 0);
 
-  document.getElementById("logoutBtn").onclick = () => {
-    if (confirm(t("logoutConfirm"))) auth.signOut();
-  };
-
   // ── Sidebar toggle (mobile) ──
   const sidebar  = document.getElementById("sidebar");
   const backdrop = document.getElementById("sidebarBackdrop");
@@ -1252,10 +1252,75 @@
 
   // ── Auth state ──
   let currentUser = null;
+  let isGuestMode = false;
+  let guestHistory = [];
   let isAdmin     = false;
   let sessionId   = null;
 
+  function guestId() {
+    let id = localStorage.getItem(GUEST_ID_KEY) || "";
+    if (!/^[a-f0-9]{32}$/.test(id)) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      id = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(GUEST_ID_KEY, id);
+    }
+    return id;
+  }
+
+  function applyGuestCapabilities() {
+    document.getElementById("adminBtn").style.display = !isGuestMode && isAdmin ? "flex" : "none";
+    document.getElementById("settingsBtn").style.display = isGuestMode ? "none" : "";
+    document.getElementById("menuFileItem").style.display = isGuestMode ? "none" : "";
+    document.getElementById("menuSearchItem").style.display = isGuestMode ? "none" : "";
+    document.getElementById("menuNtpuItem").style.display = isGuestMode ? "none" : "";
+    document.getElementById("micBtn").style.display = isGuestMode ? "none" : "";
+    _searchEnabled = false;
+    _ntpuSearchEnabled = false;
+    _updateSearchUI();
+    _hideMemoryRing();
+  }
+
+  function enterGuestMode() {
+    isGuestMode = true;
+    currentUser = null;
+    guestHistory = [];
+    isAdmin = false;
+    sessionId = newSession("guest");
+    document.getElementById("auth-overlay").classList.add("hidden");
+    document.getElementById("user-email").textContent = t("guestName");
+    document.getElementById("userAvatar").textContent = "G";
+    renderConvList([]);
+    resetUI();
+    clearAttachPreview();
+    applyGuestCapabilities();
+  }
+
+  function leaveGuestMode() {
+    isGuestMode = false;
+    guestHistory = [];
+    sessionId = null;
+    document.getElementById("auth-overlay").classList.remove("hidden");
+    document.getElementById("user-email").textContent = "";
+    document.getElementById("settingsBtn").style.display = "";
+    document.getElementById("menuFileItem").style.display = "";
+    document.getElementById("menuSearchItem").style.display = "";
+    document.getElementById("menuNtpuItem").style.display = "";
+    document.getElementById("micBtn").style.display = "";
+    renderConvList([]);
+    resetUI();
+  }
+
+  document.getElementById("guestBtn").onclick = enterGuestMode;
+
+  document.getElementById("logoutBtn").onclick = () => {
+    if (!confirm(t("logoutConfirm"))) return;
+    if (isGuestMode) leaveGuestMode();
+    else auth.signOut();
+  };
+
   auth.onAuthStateChanged(async user => {
+    if (isGuestMode) return;
     currentUser = user;
     if (user) {
       // 再向後端驗證一次網域（防止繞過前端檢查直接呼叫 Firebase SDK）
@@ -1285,6 +1350,7 @@
         isAdmin = result.claims.admin === true;
       } catch (_) { isAdmin = false; }
       document.getElementById("adminBtn").style.display = isAdmin ? "flex" : "none";
+      applyGuestCapabilities();
 
       await loadConversations();
 
@@ -1435,8 +1501,9 @@
 
   // ── New chat ──
   document.getElementById("newChatBtn").onclick = async () => {
-    if (!currentUser) return;
-    sessionId = newSession(currentUser.uid);
+    if (!currentUser && !isGuestMode) return;
+    sessionId = newSession(isGuestMode ? "guest" : currentUser.uid);
+    if (isGuestMode) guestHistory = [];
     resetUI();
     sidebar.classList.remove("mobile-open");
     backdrop.classList.remove("show");
@@ -1860,6 +1927,7 @@
 
   document.getElementById("menuSearchItem").onclick = (e) => {
     e.stopPropagation();
+    if (isGuestMode) return;
     if (_searchQuotaExceeded) return;
     _searchEnabled = !_searchEnabled;
     if (_searchEnabled) _ntpuSearchEnabled = false; // 互斥
@@ -1869,6 +1937,7 @@
 
   document.getElementById("menuNtpuItem").onclick = (e) => {
     e.stopPropagation();
+    if (isGuestMode) return;
     _ntpuSearchEnabled = !_ntpuSearchEnabled;
     if (_ntpuSearchEnabled) _searchEnabled = false; // 互斥
     _updateSearchUI();
@@ -1964,7 +2033,7 @@
   };
 
   async function send() {
-    if (_sending || !currentUser || !sessionId) return;
+    if (_sending || (!currentUser && !isGuestMode) || !sessionId) return;
     const text = ta.value.trim();
     if (!text && !pendingFile) return;
     _setStop();
@@ -1984,10 +2053,12 @@
     let judgeEvt   = null;
 
     try {
-      const token = await currentUser.getIdToken();
+      const headers = { "Content-Type": "application/json" };
+      if (isGuestMode) headers["X-Guest-Id"] = guestId();
+      else headers["Authorization"] = `Bearer ${await currentUser.getIdToken()}`;
       const res = await fetch(`${BASE_URL}/chat/stream`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        headers,
         body: JSON.stringify({
           session_id:     sessionId,
           message:        text || t("analyzeFile"),
@@ -1997,6 +2068,7 @@
           search_enabled: _searchEnabled,
           ntpu_search_enabled: _ntpuSearchEnabled,
           quote:          quotedText || null,
+          guest_history:  isGuestMode ? guestHistory.slice(-10) : [],
         }),
         signal: _abortCtrl.signal,
       });
@@ -2034,11 +2106,18 @@
               _updateStream(streamRow, fullText);
             } else if (evt.type === "done" && streamRow) {
               _finalizeStream(streamRow, fullText, judgeEvt, evt.answer_elapsed_ms);
-              loadConversations();
+              if (isGuestMode && fullText) {
+                guestHistory.push(
+                  { role: "user", content: text },
+                  { role: "assistant", content: fullText },
+                );
+                guestHistory = guestHistory.slice(-10);
+              }
+              if (!isGuestMode) loadConversations();
               // 後端寫入這個對話的記憶狀態是背景非同步進行的，跟 done 事件幾乎
               // 同時發生，馬上問常常會讀到還沒寫完的舊值；延遲一下再問，
               // 之後每 20 秒的自動輪詢也會持續校正，不用等使用者重新整理
-              setTimeout(refreshMemoryRing, 1500);
+              if (!isGuestMode) setTimeout(refreshMemoryRing, 1500);
             } else if (evt.type === "error") {
               document.getElementById("typing")?.remove();
               appendMsg("ai", "&#x26A0;&#xFE0F; " + evt.message);
@@ -2075,8 +2154,12 @@
       authTitle_login:  "歡迎使用 NTPU AI",
       authSub_login:    "輸入學校信箱，我們會寄送無密碼登入連結",
       authLoginBtn:     "寄送登入連結",
+      guestDivider:     "或",
+      guestBtn:         "以訪客身分試用",
+      guestHint:        "訪客對話不會儲存，無法使用附件、語音、搜尋、分享與長期記憶",
+      guestName:        "訪客",
       authEmailPlaceholder: "you@gm.ntpu.edu.tw",
-      authDomainHint:   "新帳號僅限 @gm.ntpu.edu.tw / @ms.ntpu.edu.tw；既有帳號可繼續登入",
+      authDomainHint:   "新帳號僅限 @gm.ntpu.edu.tw / @ms.ntpu.edu.tw / @mail.ntpu.edu.tw；既有帳號可繼續登入",
       authInvalidEmail: "請輸入有效的電子信箱",
       authLinkSent:     "登入連結已寄至 {email}，請至信箱點擊完成登入。",
       authEmailAgain:   "請重新輸入接收登入連結的學校信箱：",
@@ -2241,8 +2324,12 @@
       authTitle_login:  "Welcome to NTPU AI",
       authSub_login:    "Enter your school email and we will send a passwordless sign-in link",
       authLoginBtn:     "Send sign-in link",
+      guestDivider:     "or",
+      guestBtn:         "Continue as guest",
+      guestHint:        "Guest chats are not saved. Attachments, voice, search, sharing, and memory are unavailable.",
+      guestName:        "Guest",
       authEmailPlaceholder: "you@gm.ntpu.edu.tw",
-      authDomainHint:   "New accounts require @gm.ntpu.edu.tw / @ms.ntpu.edu.tw; existing accounts may still sign in",
+      authDomainHint:   "New accounts require @gm.ntpu.edu.tw / @ms.ntpu.edu.tw / @mail.ntpu.edu.tw; existing accounts may still sign in",
       authInvalidEmail: "Enter a valid email address",
       authLinkSent:     "A sign-in link was sent to {email}. Open your email to finish signing in.",
       authEmailAgain:   "Re-enter the school email that received this sign-in link:",
@@ -2416,6 +2503,9 @@
     document.getElementById("auth-title").textContent    = L.authTitle_login;
     document.getElementById("auth-sub").textContent      = L.authSub_login;
     document.getElementById("loginBtn").textContent  = L.authLoginBtn;
+    document.getElementById("guest-divider").textContent = L.guestDivider;
+    document.getElementById("guestBtn").textContent = L.guestBtn;
+    document.getElementById("guest-hint").textContent = L.guestHint;
     document.getElementById("login-email-input").placeholder = L.authEmailPlaceholder;
     document.getElementById("auth-domain-hint").textContent = L.authDomainHint;
     // Admin panel

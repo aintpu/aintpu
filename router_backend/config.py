@@ -168,7 +168,7 @@ MEMORY_COMPRESS_INTERVAL_HOURS = float(os.environ.get("MEMORY_COMPRESS_INTERVAL_
 # ------------------------------------------------------------------
 # 安全設定
 # ------------------------------------------------------------------
-ALLOWED_DOMAINS = {"gm.ntpu.edu.tw", "ms.ntpu.edu.tw"}
+ALLOWED_DOMAINS = {"gm.ntpu.edu.tw", "ms.ntpu.edu.tw", "mail.ntpu.edu.tw"}
 
 CORS_ORIGINS = _alias_list(os.environ.get("ALLOWED_ORIGINS", "")) or ["*"]
 if CORS_ORIGINS == ["*"]:
@@ -177,3 +177,4 @@ if CORS_ORIGINS == ["*"]:
 # 每位使用者的速率限制（滑動視窗，每分鐘請求數）；設 0 表示停用
 CHAT_RATE_LIMIT_PER_MINUTE   = int(os.environ.get("CHAT_RATE_LIMIT_PER_MINUTE", "20"))
 UPLOAD_RATE_LIMIT_PER_MINUTE = int(os.environ.get("UPLOAD_RATE_LIMIT_PER_MINUTE", "10"))
+GUEST_CHAT_RATE_LIMIT_PER_MINUTE = int(os.environ.get("GUEST_CHAT_RATE_LIMIT_PER_MINUTE", "5"))

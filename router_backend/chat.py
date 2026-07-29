@@ -194,7 +194,10 @@ async def stream_chat(req: ChatRequest, decoded: dict):
     uid   = decoded.get("uid", "anonymous")
     email = decoded.get("email", "")
     try:
-        history = await store.get_history(uid, req.session_id)
+        if decoded.get("guest"):
+            history = [message.model_dump() for message in req.guest_history]
+        else:
+            history = await store.get_history(uid, req.session_id)
         llm_history = [{"role": m["role"], "content": m["content"]} for m in history]
         config = await get_routing_config()
 

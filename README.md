@@ -154,7 +154,8 @@ uvicorn app:app --host 0.0.0.0 --port 8000 &
 
 - **金鑰不落地**：LiteLLM `master_key` 改由 `LITELLM_MASTER_KEY` 環境變數帶入，
   設定檔與 repo 裡不再有金鑰；docker-compose 未設定金鑰會直接啟動失敗。
-- **登入與網域限制**：Firebase ID token 驗證，非管理員一律限制 `@gm.ntpu.edu.tw` / `@ms.ntpu.edu.tw`；
+- **登入與網域限制**：Firebase ID token 驗證，新帳號限制為 `@gm.ntpu.edu.tw` /
+  `@ms.ntpu.edu.tw` / `@mail.ntpu.edu.tw`；
   首位管理員以 Firestore 交易防止搶權（TOCTOU 防護）。
 - **速率限制**：`/chat/stream` 與 `/upload`、`/transcribe` 有每人每分鐘的滑動視窗限制
   （`CHAT_RATE_LIMIT_PER_MINUTE`、`UPLOAD_RATE_LIMIT_PER_MINUTE`，設 0 停用）。

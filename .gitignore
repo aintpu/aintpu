@@ -3,3 +3,5 @@
 *.pyc
 __pycache__/
 .DS_Store
+benchmark_results/
+docs/NTPU-AI-帳號轉移手冊.md
