@@ -1,8 +1,5 @@
 # AI 路由系統 — 前端 + 路由後端 + LiteLLM（目前走雲端，地端通道已預留）
 
-正式 GCP 部署、帳號轉移、網域、維運狀態與所有 Console 連結請見
-[NTPU-AI-GCP部署與帳號轉移手冊.md](docs/NTPU-AI-GCP部署與帳號轉移手冊.md)。
-
 ```
 瀏覽器（frontend/index.html）
         │

@@ -4,3 +4,6 @@
 __pycache__/
 .DS_Store
 benchmark_results/
+docs/gcp-deployment.md
+docs/NTPU-AI-GCP部署與帳號轉移手冊.md
+docs/NTPU-AI-帳號轉移手冊.md
