@@ -4,16 +4,22 @@
 LOCAL_LLM_BASE_URL（通常是經 Cloudflare Tunnel 對外的自架 LiteLLM），
 並額外帶 Cloudflare Access Service Token 通過閘道驗證。
 """
+import asyncio
+from contextlib import asynccontextmanager
 import json
 import logging
+import time
 
 import httpx
+from google.auth.transport.requests import Request as GoogleAuthRequest
+from google.oauth2 import id_token
 
 from config import (
     CF_ACCESS_CLIENT_ID,
     CF_ACCESS_CLIENT_SECRET,
     LITELLM_API_KEY,
     LITELLM_BASE_URL,
+    LITELLM_CLOUD_RUN_AUDIENCE,
     LOCAL_LLM_API_KEY,
     LOCAL_LLM_BASE_URL,
     LOCAL_MODEL_NAME_MAP,
@@ -35,12 +41,41 @@ _LOCAL_URL = f"{LOCAL_LLM_BASE_URL}/chat/completions" if LOCAL_LLM_BASE_URL else
 
 STREAM_TIMEOUT = httpx.Timeout(connect=30, read=300, write=30, pool=10)
 
+_CLOUD_RUN_TOKEN = ""
+_CLOUD_RUN_TOKEN_REFRESH_AT = 0.0
+_CLOUD_RUN_TOKEN_LOCK = asyncio.Lock()
 
-def _endpoint_for(model_alias: str) -> tuple[str, dict]:
+
+async def _cloud_run_id_token() -> str:
+    """取得並暫存 Cloud Run service-to-service ID token。"""
+    global _CLOUD_RUN_TOKEN, _CLOUD_RUN_TOKEN_REFRESH_AT
+    if not LITELLM_CLOUD_RUN_AUDIENCE:
+        return ""
+    if _CLOUD_RUN_TOKEN and time.monotonic() < _CLOUD_RUN_TOKEN_REFRESH_AT:
+        return _CLOUD_RUN_TOKEN
+    async with _CLOUD_RUN_TOKEN_LOCK:
+        if _CLOUD_RUN_TOKEN and time.monotonic() < _CLOUD_RUN_TOKEN_REFRESH_AT:
+            return _CLOUD_RUN_TOKEN
+        _CLOUD_RUN_TOKEN = await asyncio.to_thread(
+            id_token.fetch_id_token,
+            GoogleAuthRequest(),
+            LITELLM_CLOUD_RUN_AUDIENCE,
+        )
+        # Cloud Run ID token 通常有效一小時；提早十分鐘更新，避免串流途中失效。
+        _CLOUD_RUN_TOKEN_REFRESH_AT = time.monotonic() + 3000
+        return _CLOUD_RUN_TOKEN
+
+
+async def _endpoint_for(model_alias: str) -> tuple[str, dict]:
     """依 alias 決定要打哪個 LiteLLM 端點與 headers。"""
     if LOCAL_LLM_BASE_URL and is_local_alias(model_alias):
         return _LOCAL_URL, _LOCAL_HEADERS
-    return _CLOUD_URL, _CLOUD_HEADERS
+    headers = dict(_CLOUD_HEADERS)
+    cloud_run_token = await _cloud_run_id_token()
+    if cloud_run_token:
+        # Authorization 保留給 LiteLLM master key；Cloud Run IAM 使用此 header。
+        headers["X-Serverless-Authorization"] = f"Bearer {cloud_run_token}"
+    return _CLOUD_URL, headers
 
 
 def _provider_payload(payload: dict) -> dict:
@@ -54,7 +89,7 @@ def _provider_payload(payload: dict) -> dict:
 
 async def _chat_completion(client: httpx.AsyncClient, payload: dict) -> dict:
     """非串流 chat completion，回傳解析後的 JSON。"""
-    url, headers = _endpoint_for(payload.get("model", ""))
+    url, headers = await _endpoint_for(payload.get("model", ""))
     resp = await client.post(url, headers=headers, json=_provider_payload(payload), timeout=120)
     resp.raise_for_status()
     return resp.json()
@@ -91,20 +126,22 @@ async def call_litellm(client: httpx.AsyncClient, model_alias: str, messages: li
     }
 
 
-def stream_litellm(client: httpx.AsyncClient, model_alias: str, messages: list,
-                   max_tokens: int = MAX_ANSWER_TOKENS):
+@asynccontextmanager
+async def stream_litellm(client: httpx.AsyncClient, model_alias: str, messages: list,
+                         max_tokens: int = MAX_ANSWER_TOKENS):
     """回傳可 async with 的串流 request（SSE），由呼叫端解析 chunk。"""
-    url, headers = _endpoint_for(model_alias)
-    return client.stream(
-        "POST",
-        url,
-        headers=headers,
-        json=_provider_payload({
-            "model": model_alias, "messages": messages, "max_tokens": max_tokens,
-            "stream": True, "stream_options": {"include_usage": True},
-        }),
-        timeout=STREAM_TIMEOUT,
-    )
+    url, headers = await _endpoint_for(model_alias)
+    async with client.stream(
+            "POST",
+            url,
+            headers=headers,
+            json=_provider_payload({
+                "model": model_alias, "messages": messages, "max_tokens": max_tokens,
+                "stream": True, "stream_options": {"include_usage": True},
+            }),
+            timeout=STREAM_TIMEOUT,
+    ) as response:
+        yield response
 
 
 async def run_tools(client: httpx.AsyncClient, model_alias: str, messages: list,

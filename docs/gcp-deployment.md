@@ -282,6 +282,7 @@ token 處理，因此 Cloud Run 本身使用 `--allow-unauthenticated`。
 |---|---|
 | `LITELLM_BASE_URL` | LiteLLM endpoint |
 | `LITELLM_MASTER_KEY` | Router 呼叫 LiteLLM 的 Bearer key |
+| `LITELLM_CLOUD_RUN_AUDIENCE` | 私有 LiteLLM Cloud Run 的 `run.app` URL；啟用 service-to-service ID token |
 | `FIREBASE_SERVICE_ACCOUNT_B64` | 僅限本機相容 fallback；Cloud Run 留空 |
 | `GCS_BUCKET` | 附件 bucket，預設 `aintpuai-uploads` |
 | `ALLOWED_ORIGINS` | CORS 白名單；正式環境不要保留 `*` |

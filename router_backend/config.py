@@ -18,6 +18,9 @@ def _alias_list(raw: str) -> list[str]:
 # ------------------------------------------------------------------
 LITELLM_BASE_URL = os.environ.get("LITELLM_BASE_URL", "http://localhost:4000")
 LITELLM_API_KEY  = os.environ.get("LITELLM_MASTER_KEY", "sk-1234")
+# 正式環境的 LiteLLM 若由 Cloud Run IAM 保護，填入其 run.app URL 作為
+# ID token audience；留空時維持本機 Docker／一般 HTTP endpoint 的行為。
+LITELLM_CLOUD_RUN_AUDIENCE = os.environ.get("LITELLM_CLOUD_RUN_AUDIENCE", "")
 
 if LITELLM_API_KEY == "sk-1234":
     logger.warning("LITELLM_MASTER_KEY 仍是預設值 sk-1234，正式環境請務必更換")
