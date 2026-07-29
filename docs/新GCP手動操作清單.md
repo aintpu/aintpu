@@ -136,30 +136,22 @@ Budget alert 不會自動停止服務，但可以避免未注意到異常費用�
 
 需要登入各供應商後重新產生：
 
-- Anthropic API key
 - Gemini API key
 - OpenRouter API key
 - OpenAI API key
-- NVIDIA NIM API key
-- Tavily API key
-- Cloudflare Access Client Secret
-- 地端 LiteLLM master key
 
 還需要重新產生一組足夠強的 `LITELLM_MASTER_KEY`，不要繼續使用短的測試值。
+
+Claude 模型統一透過 OpenRouter 呼叫，因此不需要 `ANTHROPIC_API_KEY`。目前也先
+不啟用 NVIDIA NIM、Tavily、地端模型與 Cloudflare Access。
 
 完成後不要把新金鑰貼進文件、Git 或聊天室。可在本機以安全方式準備，或直接
 在 GCP Secret Manager Console 建立；Secret 名稱如下：
 
 - `LITELLM_MASTER_KEY`
-- `ANTHROPIC_API_KEY`
 - `GEMINI_API_KEY`
 - `OPENROUTER_API_KEY`
 - `OPENAI_API_KEY`
-- `NVIDIA_NIM_API_KEY`
-- `TAVILY_API_KEY`
-- `LOCAL_LLM_API_KEY`
-- `CF_ACCESS_CLIENT_ID`
-- `CF_ACCESS_CLIENT_SECRET`
 
 Codex 可以在 Billing 啟用後建立 Secret 容器；密鑰值仍應由你在本機或 Console
 輸入，避免再次散布。

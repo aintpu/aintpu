@@ -64,9 +64,8 @@ local-* alias 就照常走主要的 LITELLM_BASE_URL。
 # 1) LiteLLM Proxy
 pip install 'litellm[proxy]'
 export LITELLM_MASTER_KEY=$(python3 -c "import secrets; print('sk-'+secrets.token_urlsafe(24))")
-export ANTHROPIC_API_KEY=sk-ant-xxxxx      # 換成你自己的金鑰
 export GEMINI_API_KEY=xxxxx                # Gemini 回答模型需要
-export OPENROUTER_API_KEY=sk-or-xxxxx      # judge-model（Mistral Small 4）與 OpenRouter 候選模型需要
+export OPENROUTER_API_KEY=sk-or-xxxxx      # Claude、judge-model 與其他 OpenRouter 候選模型需要
 litellm --config litellm_config.yaml --port 4000 &
 
 # 2) 路由後端

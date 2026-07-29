@@ -170,15 +170,12 @@ gcloud storage buckets add-iam-policy-binding gs://aintpuai-uploads \
 | Secret | 使用服務 | 必要性 |
 |---|---|---|
 | `LITELLM_MASTER_KEY` | Router、LiteLLM | 必要 |
-| `ANTHROPIC_API_KEY` | LiteLLM | 使用 Claude 時必要 |
 | `GEMINI_API_KEY` | LiteLLM | 使用 Gemini 時必要 |
-| `OPENROUTER_API_KEY` | LiteLLM | Judge／OpenRouter 模型必要 |
-| `NVIDIA_NIM_API_KEY` | LiteLLM | 使用 NVIDIA 模型時必要 |
-| `TAVILY_API_KEY` | Router | 啟用網路搜尋時必要 |
+| `OPENROUTER_API_KEY` | LiteLLM | Claude、Judge 與 OpenRouter 模型必要 |
 | `OPENAI_API_KEY` | Router | 啟用語音轉文字時必要 |
-| `LOCAL_LLM_API_KEY` | Router | 使用地端模型時選填 |
-| `CF_ACCESS_CLIENT_ID` | Router | Cloudflare Access 時選填 |
-| `CF_ACCESS_CLIENT_SECRET` | Router | Cloudflare Access 時選填 |
+
+目前部署先不啟用 NVIDIA NIM、Tavily、地端模型與 Cloudflare Access，因此不需
+建立其 Secret。
 
 建立 secret 的通用方式：
 
@@ -236,7 +233,7 @@ gcloud run deploy ntpu-litellm \
   --region=asia-east1 \
   --port=4000 \
   --no-allow-unauthenticated \
-  --set-secrets=LITELLM_MASTER_KEY=LITELLM_MASTER_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENROUTER_API_KEY=OPENROUTER_API_KEY:latest,NVIDIA_NIM_API_KEY=NVIDIA_NIM_API_KEY:latest
+  --set-secrets=LITELLM_MASTER_KEY=LITELLM_MASTER_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,OPENROUTER_API_KEY=OPENROUTER_API_KEY:latest
 ```
 
 取得 LiteLLM URL：
@@ -269,13 +266,13 @@ gcloud run deploy ntpu-router \
   --allow-unauthenticated \
   --service-account=ntpu-router@aintpuai-fa4fc.iam.gserviceaccount.com \
   --set-env-vars=LITELLM_BASE_URL=LITELLM_URL,JUDGE_MODEL_ALIAS=judge-model,MEMORY_MODEL_ALIAS=memory-model,SMALL_MODEL_ALIASES=cloud-small-claude\\,cloud-small-gemini,MEDIUM_MODEL_ALIASES=cloud-medium-claude\\,cloud-medium-gemini,LARGE_MODEL_ALIASES=cloud-large-claude\\,cloud-large-gemini,GCS_BUCKET=aintpuai-uploads,CHAT_RATE_LIMIT_PER_MINUTE=20,GUEST_CHAT_RATE_LIMIT_PER_MINUTE=5,UPLOAD_RATE_LIMIT_PER_MINUTE=10 \
-  --set-secrets=LITELLM_MASTER_KEY=LITELLM_MASTER_KEY:latest,TAVILY_API_KEY=TAVILY_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest
+  --set-secrets=LITELLM_MASTER_KEY=LITELLM_MASTER_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest
 ```
 
 Router 必須允許瀏覽器匿名連到首頁與登入頁；實際 API 授權由 Firebase ID
 token 處理，因此 Cloud Run 本身使用 `--allow-unauthenticated`。
 
-如未使用 Tavily 或 OpenAI Whisper，可從 `--set-secrets` 移除對應項目。
+如未使用 OpenAI Whisper，可從 `--set-secrets` 移除 `OPENAI_API_KEY`。
 
 ## 9. Router 環境變數
 

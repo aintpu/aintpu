@@ -11,9 +11,7 @@ services:
     environment:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?請在 .env 設定 LITELLM_MASTER_KEY}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
-      - NVIDIA_NIM_API_KEY=${NVIDIA_NIM_API_KEY:-}
       # 地端模型通道（啟用時取消 litellm_config.yaml 對應區塊的註解）
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
       - VLLM_BASE_URL=${VLLM_BASE_URL:-}
