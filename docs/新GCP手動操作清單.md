@@ -158,45 +158,100 @@ Codex 可以在 Billing 啟用後建立 Secret 容器；密鑰值仍應由你在
 
 ## 依需求決定
 
-### 7. 是否搬移舊資料
+### 7. 舊資料處理（已決定）
 
-請決定是否將舊 Firebase／GCP 的資料搬到新專案：
+新專案全新開始，不搬移下列舊資料：
 
 - Firebase Authentication 使用者
 - Firestore 對話、長期記憶、路由設定與管理員資料
 - 舊 GCS 使用者附件
 
-選項：
+舊專案不會因本次部署而刪除；需要時仍可另外封存或清除。
 
-1. 全新開始：不搬舊使用者和資料。
-2. 只搬使用者。
-3. 搬使用者、Firestore 與附件。
+### 8. 正式自訂網站網域（已決定：`ntpu.ai`）
 
-資料搬移需要舊專案的讀取／匯出權限，且可能產生 Storage 或網路費用。
+正式網址使用 `https://ntpu.ai`，並讓 `https://www.ntpu.ai` 也可開啟網站。
 
-請回覆其中一項：
+本專案的前端與 API 由同一個 Cloud Run Router 服務提供，聊天使用 SSE 串流。
+Firebase Hosting 對 Cloud Run 動態內容有 60 秒逾時限制，不適合可能超過 60 秒
+的模型回覆。Cloud Run 直接 Domain Mapping 仍是 Preview，Google 也不建議用於
+正式服務。因此採用官方推薦的 Global External Application Load Balancer。
 
-> 全新開始
+Cloud Run Router 部署成功後，手動操作如下。
 
-或：
+#### 8.1 驗證網域所有權
 
-> 搬全部舊資料
+1. 使用管理 `ntpu.ai` 的 Google 帳號開啟
+   [Google Search Console](https://search.google.com/search-console/welcome)。
+2. 選擇「網域」，輸入 `ntpu.ai`。
+3. 將畫面提供的 TXT 記錄加入目前的 DNS 管理平台。
+4. 回到 Search Console 按「驗證」。
 
-### 8. 是否使用正式自訂網站網域
+這個 TXT 記錄只用來證明所有權，不會影響目前網站或郵件。
 
-若不設定，網站會使用 Cloud Run 提供的 `run.app` 網址。
+#### 8.2 建立正式 Load Balancer
 
-若要使用例如 `ai.ntpuai.com`：
+1. 開啟
+   [GCP Load Balancing](https://console.cloud.google.com/net-services/loadbalancing/list/loadBalancers?project=aintpuai-fa4fc)。
+2. 按「建立負載平衡器」。
+3. 選擇 Application Load Balancer、Public facing、Global external。
+4. 名稱填 `ntpu-web-lb`。
+5. 建立 Serverless NEG：
+   - 名稱：`ntpu-router-neg`
+   - 區域：`asia-east1`
+   - 類型：Cloud Run
+   - 服務：`ntpu-router`
+6. 將 NEG 加入新的 Backend service，名稱填 `ntpu-router-backend`。
+7. Frontend 建立 HTTPS `443`：
+   - 保留新的 Global static IP，名稱填 `ntpu-web-ip`
+   - 建立 Google-managed certificate，名稱填 `ntpu-ai-cert`
+   - 憑證網域填 `ntpu.ai` 與 `www.ntpu.ai`
+8. 另建立 HTTP `80` frontend，設定自動重新導向 HTTPS。
+9. 檢查後按「建立」。
 
-1. 先決定正式網域。
-2. 需要登入 DNS／Cloudflare。
-3. 依 Cloud Run 或 Load Balancer 提供的 DNS 記錄設定。
-4. 將正式網域加入 Firebase Authorized Domains。
-5. 更新 CORS 白名單與 Email Link 回跳網址。
+Load Balancer 會產生一個固定的 IPv4 位址。先記下來，下一步要放進 DNS。
 
-請回覆正式網域，或回覆：
+#### 8.3 設定 DNS
 
-> 先使用 run.app
+在目前管理 `ntpu.ai` 的 DNS 平台加入：
+
+| 類型 | 名稱 | 值 |
+|---|---|---|
+| `A` | `@` | Load Balancer 的固定 IPv4 |
+| `A` | `www` | 同一個固定 IPv4 |
+
+若 DNS 使用 Cloudflare，憑證核發期間先設成 **DNS only／灰色雲朵**，不要開
+Proxy。確認 Google-managed certificate 狀態為 `ACTIVE`、網站可正常開啟後，
+再決定是否啟用 Cloudflare Proxy。
+
+DNS 通常數分鐘生效，但 SSL 憑證可能需要最多 24 小時。
+
+#### 8.4 Firebase Authentication
+
+1. 開啟
+   [Firebase Authentication Settings](https://console.firebase.google.com/project/aintpuai-fa4fc/authentication/settings)。
+2. 在 Authorized domains 加入：
+   - `ntpu.ai`
+   - `www.ntpu.ai`
+3. 不要輸入 `https://`，也不要加路徑。
+
+目前前端 Email Link 的回跳網址使用 `location.origin` 動態產生，因此從
+`ntpu.ai` 寄出的登入信會自動回到 `https://ntpu.ai`，不需要寫死網址。
+
+#### 8.5 上線後收緊存取
+
+確認首頁、訪客聊天與 Email Link 登入都正常後：
+
+1. 將 Router 的 `ALLOWED_ORIGINS` 設為
+   `https://ntpu.ai,https://www.ntpu.ai`。
+2. 將 Router Cloud Run ingress 改成
+   `internal-and-cloud-load-balancing`，避免使用者繞過 Load Balancer 直接存取
+   `run.app` 網址。
+3. 測試 `ntpu.ai`、`www.ntpu.ai`、HTTPS 重新導向與長時間串流回覆。
+
+網站網域與 Firebase 驗證信寄件網域是兩項不同設定。網站上線後，可再到
+Authentication → Templates 為驗證信設定 `ntpu.ai` 的自訂寄件／動作連結網域；
+該步驟會另外提供 TXT、CNAME、SPF 與 DKIM 記錄。
 
 ### 9. 校方郵件允許清單
 
@@ -222,6 +277,8 @@ Codex 可以在 Billing 啟用後建立 Secret 容器；密鑰值仍應由你在
 - [x] Router Firestore、Firebase Auth、Storage IAM 已配置
 - [x] Cloud Build 映像路徑已切換到新 project
 - [x] 正式環境已改用 Application Default Credentials，不建立 Firebase JSON 私鑰
+- [x] 已決定不搬移舊 Authentication、Firestore 與 GCS 資料
+- [x] 已決定正式網站網域為 `ntpu.ai`
 - [x] 已清理約 13.87 GB 本機空間
 
 ## Billing 啟用後由 Codex繼續
@@ -235,6 +292,9 @@ Codex 可以在 Billing 啟用後建立 Secret 容器；密鑰值仍應由你在
 - [ ] 建置 Router container
 - [ ] 部署 Router Cloud Run
 - [ ] 設定 Cloud Run IAM、資源限制與環境變數
+- [ ] 建立 Global External Application Load Balancer
+- [ ] 等待使用者加入 `ntpu.ai` DNS 記錄並完成 SSL
+- [ ] 將 `ntpu.ai` 與 `www.ntpu.ai` 加入 Firebase Authorized Domains
 - [ ] 執行健康檢查與訪客聊天測試
 - [ ] 測試 Email Link 登入與三個 NTPU 網域
 - [ ] 提交並推送新 GCP 設定
