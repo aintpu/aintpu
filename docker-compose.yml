@@ -46,7 +46,7 @@ services:
       - CF_ACCESS_CLIENT_SECRET=${CF_ACCESS_CLIENT_SECRET:-}
       # 以下為選填；未設定時後端會降級（無 Firebase → 匿名、無金鑰 → 停用對應功能）
       - TINY_MODEL_ALIAS=${TINY_MODEL_ALIAS:-}
-      - GCS_BUCKET=${GCS_BUCKET:-ntpu-ai-uploads}
+      - GCS_BUCKET=${GCS_BUCKET:-aintpuai-uploads}
       - FIREBASE_SERVICE_ACCOUNT_B64=${FIREBASE_SERVICE_ACCOUNT_B64:-}
       - TAVILY_API_KEY=${TAVILY_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}

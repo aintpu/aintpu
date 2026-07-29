@@ -148,7 +148,7 @@ AUTO_EXCLUDED_MODELS = set(_alias_list(os.environ.get(
 # ------------------------------------------------------------------
 # 其他服務金鑰 / 參數
 # ------------------------------------------------------------------
-GCS_BUCKET     = os.environ.get("GCS_BUCKET", "ntpu-ai-uploads")
+GCS_BUCKET     = os.environ.get("GCS_BUCKET", "aintpuai-uploads")
 TAVILY_KEY     = os.environ.get("TAVILY_API_KEY", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 FIREBASE_SERVICE_ACCOUNT_B64 = os.environ.get("FIREBASE_SERVICE_ACCOUNT_B64", "")

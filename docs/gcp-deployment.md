@@ -39,10 +39,10 @@ Cloud Run：LiteLLM Proxy
 
 | 項目 | 值 |
 |---|---|
-| Project ID | `gen-lang-client-0302375476` |
+| Project ID | `aintpuai-fa4fc` |
 | Region | `asia-east1` |
-| Router image | `asia-east1-docker.pkg.dev/gen-lang-client-0302375476/cloud-run-source-deploy/ntpu-router:latest` |
-| LiteLLM image | `asia-east1-docker.pkg.dev/gen-lang-client-0302375476/ntpu-ai/litellm:latest` |
+| Router image | `asia-east1-docker.pkg.dev/aintpuai-fa4fc/ntpu-ai/ntpu-router:latest` |
+| LiteLLM image | `asia-east1-docker.pkg.dev/aintpuai-fa4fc/ntpu-ai/litellm:latest` |
 
 ## 2. 部署前需求
 
@@ -51,7 +51,7 @@ Cloud Run：LiteLLM Proxy
 ```bash
 gcloud auth login
 gcloud auth application-default login
-gcloud config set project gen-lang-client-0302375476
+gcloud config set project aintpuai-fa4fc
 gcloud config set run/region asia-east1
 ```
 
@@ -76,16 +76,11 @@ gcloud artifacts repositories list --location=asia-east1
 
 目前建置檔會使用：
 
-- Router：`cloud-run-source-deploy`
-- LiteLLM：`ntpu-ai`
+- Router 與 LiteLLM：`ntpu-ai`
 
 如 repository 尚未建立：
 
 ```bash
-gcloud artifacts repositories create cloud-run-source-deploy \
-  --repository-format=docker \
-  --location=asia-east1
-
 gcloud artifacts repositories create ntpu-ai \
   --repository-format=docker \
   --location=asia-east1
@@ -129,13 +124,13 @@ gcloud artifacts repositories create ntpu-ai \
 預設 bucket 名稱：
 
 ```text
-ntpu-ai-uploads
+aintpuai-uploads
 ```
 
 如尚未建立：
 
 ```bash
-gcloud storage buckets create gs://ntpu-ai-uploads \
+gcloud storage buckets create gs://aintpuai-uploads \
   --location=asia-east1 \
   --uniform-bucket-level-access
 ```
@@ -155,35 +150,18 @@ gcloud iam service-accounts create ntpu-router \
 授予必要權限；實際角色應依組織政策採最小權限調整：
 
 ```bash
-gcloud projects add-iam-policy-binding gen-lang-client-0302375476 \
-  --member="serviceAccount:ntpu-router@gen-lang-client-0302375476.iam.gserviceaccount.com" \
+gcloud projects add-iam-policy-binding aintpuai-fa4fc \
+  --member="serviceAccount:ntpu-router@aintpuai-fa4fc.iam.gserviceaccount.com" \
   --role="roles/datastore.user"
 
-gcloud storage buckets add-iam-policy-binding gs://ntpu-ai-uploads \
-  --member="serviceAccount:ntpu-router@gen-lang-client-0302375476.iam.gserviceaccount.com" \
+gcloud storage buckets add-iam-policy-binding gs://aintpuai-uploads \
+  --member="serviceAccount:ntpu-router@aintpuai-fa4fc.iam.gserviceaccount.com" \
   --role="roles/storage.objectAdmin"
 ```
 
-目前程式透過 `FIREBASE_SERVICE_ACCOUNT_B64` 載入 Firebase Admin 憑證。
-建議將其存入 Secret Manager，不要放在 `.env`、Cloud Build YAML 或 Git：
-
-```bash
-base64 -w 0 firebase-service-account.json > firebase-service-account.b64
-
-gcloud secrets create FIREBASE_SERVICE_ACCOUNT_B64 \
-  --data-file=firebase-service-account.b64
-```
-
-Windows PowerShell 可用：
-
-```powershell
-[Convert]::ToBase64String(
-  [IO.File]::ReadAllBytes("firebase-service-account.json")
-) | gcloud secrets create FIREBASE_SERVICE_ACCOUNT_B64 --data-file=-
-```
-
-建立完成後，刪除本機產生的 Base64 暫存檔。長期建議再將程式改為直接使用
-Cloud Run Application Default Credentials，取消服務帳戶 JSON 金鑰。
+正式 Cloud Run 使用綁定服務帳戶的 Application Default Credentials，不建立
+或保存 Firebase 服務帳戶 JSON 私鑰。本機開發仍可選填
+`FIREBASE_SERVICE_ACCOUNT_B64` 作為相容 fallback，但不得提交到 Git。
 
 ## 5. Secret Manager
 
@@ -192,7 +170,6 @@ Cloud Run Application Default Credentials，取消服務帳戶 JSON 金鑰。
 | Secret | 使用服務 | 必要性 |
 |---|---|---|
 | `LITELLM_MASTER_KEY` | Router、LiteLLM | 必要 |
-| `FIREBASE_SERVICE_ACCOUNT_B64` | Router | 正式登入與 Firestore 必要 |
 | `ANTHROPIC_API_KEY` | LiteLLM | 使用 Claude 時必要 |
 | `GEMINI_API_KEY` | LiteLLM | 使用 Gemini 時必要 |
 | `OPENROUTER_API_KEY` | LiteLLM | Judge／OpenRouter 模型必要 |
@@ -220,8 +197,8 @@ printf '%s' '新值' | \
 讓 Cloud Run 服務帳戶讀取 secrets：
 
 ```bash
-gcloud projects add-iam-policy-binding gen-lang-client-0302375476 \
-  --member="serviceAccount:ntpu-router@gen-lang-client-0302375476.iam.gserviceaccount.com" \
+gcloud projects add-iam-policy-binding aintpuai-fa4fc \
+  --member="serviceAccount:ntpu-router@aintpuai-fa4fc.iam.gserviceaccount.com" \
   --role="roles/secretmanager.secretAccessor"
 ```
 
@@ -240,10 +217,10 @@ gcloud builds submit --config=cloudbuild.router.yaml .
 
 ```bash
 gcloud artifacts docker images list \
-  asia-east1-docker.pkg.dev/gen-lang-client-0302375476/ntpu-ai
+  asia-east1-docker.pkg.dev/aintpuai-fa4fc/ntpu-ai
 
 gcloud artifacts docker images list \
-  asia-east1-docker.pkg.dev/gen-lang-client-0302375476/cloud-run-source-deploy
+  asia-east1-docker.pkg.dev/aintpuai-fa4fc/ntpu-ai
 ```
 
 目前 YAML 使用 `:latest`。正式環境建議改用 commit SHA 作為不可變 tag，
@@ -255,7 +232,7 @@ LiteLLM container 監聽 port `4000`：
 
 ```bash
 gcloud run deploy ntpu-litellm \
-  --image=asia-east1-docker.pkg.dev/gen-lang-client-0302375476/ntpu-ai/litellm:latest \
+  --image=asia-east1-docker.pkg.dev/aintpuai-fa4fc/ntpu-ai/litellm:latest \
   --region=asia-east1 \
   --port=4000 \
   --no-allow-unauthenticated \
@@ -286,13 +263,13 @@ Cloud Run IAM ID token。現有程式沒有附加該 ID token，因此有兩種�
 
 ```bash
 gcloud run deploy ntpu-router \
-  --image=asia-east1-docker.pkg.dev/gen-lang-client-0302375476/cloud-run-source-deploy/ntpu-router:latest \
+  --image=asia-east1-docker.pkg.dev/aintpuai-fa4fc/ntpu-ai/ntpu-router:latest \
   --region=asia-east1 \
   --port=8000 \
   --allow-unauthenticated \
-  --service-account=ntpu-router@gen-lang-client-0302375476.iam.gserviceaccount.com \
-  --set-env-vars=LITELLM_BASE_URL=LITELLM_URL,JUDGE_MODEL_ALIAS=judge-model,MEMORY_MODEL_ALIAS=memory-model,SMALL_MODEL_ALIASES=cloud-small-claude\\,cloud-small-gemini,MEDIUM_MODEL_ALIASES=cloud-medium-claude\\,cloud-medium-gemini,LARGE_MODEL_ALIASES=cloud-large-claude\\,cloud-large-gemini,GCS_BUCKET=ntpu-ai-uploads,CHAT_RATE_LIMIT_PER_MINUTE=20,GUEST_CHAT_RATE_LIMIT_PER_MINUTE=5,UPLOAD_RATE_LIMIT_PER_MINUTE=10 \
-  --set-secrets=LITELLM_MASTER_KEY=LITELLM_MASTER_KEY:latest,FIREBASE_SERVICE_ACCOUNT_B64=FIREBASE_SERVICE_ACCOUNT_B64:latest,TAVILY_API_KEY=TAVILY_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest
+  --service-account=ntpu-router@aintpuai-fa4fc.iam.gserviceaccount.com \
+  --set-env-vars=LITELLM_BASE_URL=LITELLM_URL,JUDGE_MODEL_ALIAS=judge-model,MEMORY_MODEL_ALIAS=memory-model,SMALL_MODEL_ALIASES=cloud-small-claude\\,cloud-small-gemini,MEDIUM_MODEL_ALIASES=cloud-medium-claude\\,cloud-medium-gemini,LARGE_MODEL_ALIASES=cloud-large-claude\\,cloud-large-gemini,GCS_BUCKET=aintpuai-uploads,CHAT_RATE_LIMIT_PER_MINUTE=20,GUEST_CHAT_RATE_LIMIT_PER_MINUTE=5,UPLOAD_RATE_LIMIT_PER_MINUTE=10 \
+  --set-secrets=LITELLM_MASTER_KEY=LITELLM_MASTER_KEY:latest,TAVILY_API_KEY=TAVILY_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest
 ```
 
 Router 必須允許瀏覽器匿名連到首頁與登入頁；實際 API 授權由 Firebase ID
@@ -308,8 +285,8 @@ token 處理，因此 Cloud Run 本身使用 `--allow-unauthenticated`。
 |---|---|
 | `LITELLM_BASE_URL` | LiteLLM endpoint |
 | `LITELLM_MASTER_KEY` | Router 呼叫 LiteLLM 的 Bearer key |
-| `FIREBASE_SERVICE_ACCOUNT_B64` | Base64 Firebase 服務帳戶 JSON |
-| `GCS_BUCKET` | 附件 bucket，預設 `ntpu-ai-uploads` |
+| `FIREBASE_SERVICE_ACCOUNT_B64` | 僅限本機相容 fallback；Cloud Run 留空 |
+| `GCS_BUCKET` | 附件 bucket，預設 `aintpuai-uploads` |
 | `ALLOWED_ORIGINS` | CORS 白名單；正式環境不要保留 `*` |
 
 ### 模型路由
@@ -460,8 +437,8 @@ gcloud run services update-traffic ntpu-router \
 
 1. `cloudbuild.*.yaml` 將 project、region、repository 與 `latest` tag 寫死，
    不利於 dev／staging／production 分離與精準回滾。
-2. `FIREBASE_SERVICE_ACCOUNT_B64` 使用長效 JSON key；應優先改為 Cloud Run
-   Application Default Credentials。
+2. 本機可選填的 `FIREBASE_SERVICE_ACCOUNT_B64` 是長效 JSON key；正式 Cloud
+   Run 必須使用 Application Default Credentials。
 3. LiteLLM 的 Cloud Run IAM 驗證尚未整合到 Router，目前主要依賴
    LiteLLM master key。
 4. Router 只有一個 Uvicorn process；高併發前需壓力測試並設定 Cloud Run

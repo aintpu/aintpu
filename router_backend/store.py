@@ -35,12 +35,17 @@ except Exception:
 # ------------------------------------------------------------------
 # Firebase Admin
 # ------------------------------------------------------------------
-if FIREBASE_SERVICE_ACCOUNT_B64:
-    _sa_dict = json.loads(base64.b64decode(FIREBASE_SERVICE_ACCOUNT_B64).decode())
-    firebase_admin.initialize_app(credentials.Certificate(_sa_dict))
+try:
+    if FIREBASE_SERVICE_ACCOUNT_B64:
+        _sa_dict = json.loads(base64.b64decode(FIREBASE_SERVICE_ACCOUNT_B64).decode())
+        firebase_admin.initialize_app(credentials.Certificate(_sa_dict))
+    else:
+        # 正式 Cloud Run 使用綁定服務帳戶的 Application Default Credentials，
+        # 不需要建立或保存長效 JSON 私鑰。
+        firebase_admin.initialize_app()
     _db = fb_firestore.client()
     firebase_ready = True
-else:
+except Exception:
     _db = None
     firebase_ready = False
     logger.warning("Firebase 未設定，以匿名模式運作（不驗證登入、不保存歷史）")

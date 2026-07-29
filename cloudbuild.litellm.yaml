@@ -5,7 +5,7 @@ steps:
       - -f
       - litellm/Dockerfile
       - -t
-      - asia-east1-docker.pkg.dev/gen-lang-client-0302375476/ntpu-ai/litellm:latest
+      - asia-east1-docker.pkg.dev/aintpuai-fa4fc/ntpu-ai/litellm:latest
       - .
 images:
-  - asia-east1-docker.pkg.dev/gen-lang-client-0302375476/ntpu-ai/litellm:latest
+  - asia-east1-docker.pkg.dev/aintpuai-fa4fc/ntpu-ai/litellm:latest
