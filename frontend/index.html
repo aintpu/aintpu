@@ -1179,6 +1179,7 @@
     appId: "1:495790502594:web:4c5467aea383cb8038c15b",
   });
   const auth = firebase.auth();
+  auth.languageCode = "zh-TW";
 
   // ── Auth UI（Email Link / passwordless）──
   // 相同 email 會登入 Firebase 內既有的帳號，不會另建一個使用者。
